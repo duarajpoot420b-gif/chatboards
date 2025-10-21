@@ -9,9 +9,23 @@ const ChatPage = () => {
   const [newMessage, setNewMessage] = useState('');
   const [showAddContact, setShowAddContact] = useState(false);
   const [newContactPhone, setNewContactPhone] = useState('');
+  const [isMobile, setIsMobile] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // ✅ FIXED: Environment variable use karo
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
   useEffect(() => {
+    // Check if mobile device
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+      setShowSidebar(window.innerWidth >= 768);
+    };
+
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+
     const token = localStorage.getItem('chatboard_token');
     const userData = localStorage.getItem('chatboard_user');
     
@@ -23,6 +37,8 @@ const ChatPage = () => {
     const userObj = JSON.parse(userData);
     setUser(userObj);
     loadContacts(token);
+
+    return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
   useEffect(() => {
@@ -35,7 +51,7 @@ const ChatPage = () => {
 
   const loadContacts = async (token: string) => {
     try {
-      const response = await fetch('http://localhost:5000/api/contacts', {
+      const response = await fetch(`${API_BASE_URL}/api/contacts`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -60,7 +76,7 @@ const ChatPage = () => {
 
     try {
       const token = localStorage.getItem('chatboard_token');
-      const response = await fetch('http://localhost:5000/api/contacts/add', {
+      const response = await fetch(`${API_BASE_URL}/api/contacts/add`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -93,7 +109,7 @@ const ChatPage = () => {
 
     try {
       const token = localStorage.getItem('chatboard_token');
-      const response = await fetch('http://localhost:5000/api/messages/send', {
+      const response = await fetch(`${API_BASE_URL}/api/messages/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -124,7 +140,7 @@ const ChatPage = () => {
   const loadMessages = async (contactId: number) => {
     try {
       const token = localStorage.getItem('chatboard_token');
-      const response = await fetch(`http://localhost:5000/api/messages/${contactId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/messages/${contactId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -144,12 +160,20 @@ const ChatPage = () => {
   const handleContactSelect = (contact: any) => {
     setSelectedContact(contact);
     loadMessages(contact.id);
+    // On mobile, hide sidebar when contact is selected
+    if (isMobile) {
+      setShowSidebar(false);
+    }
   };
 
   const handleLogout = () => {
     localStorage.removeItem('chatboard_token');
     localStorage.removeItem('chatboard_user');
     window.location.href = '/';
+  };
+
+  const toggleSidebar = () => {
+    setShowSidebar(!showSidebar);
   };
 
   if (!user) {
@@ -177,18 +201,23 @@ const ChatPage = () => {
       display: 'flex',
       height: '100vh',
       background: 'white',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      overflow: 'hidden'
     }}>
-      {/* Sidebar - Perfect Alignment */}
+      {/* Sidebar - Responsive */}
       <div style={{
-        width: '30%',
-        maxWidth: '400px',
-        minWidth: '300px',
+        width: isMobile ? (showSidebar ? '100%' : '0') : '30%',
+        maxWidth: isMobile ? '100%' : '400px',
+        minWidth: isMobile ? 'auto' : '300px',
         background: 'linear-gradient(180deg, #dc2626 0%, #b91c1c 100%)',
         color: 'white',
         display: 'flex',
         flexDirection: 'column',
-        borderRight: '1px solid #b91c1c'
+        borderRight: '1px solid #b91c1c',
+        transition: 'all 0.3s ease',
+        position: isMobile ? 'absolute' : 'relative',
+        zIndex: '1000',
+        left: isMobile ? (showSidebar ? '0' : '-100%') : '0'
       }}>
         {/* Header */}
         <div style={{
@@ -202,6 +231,26 @@ const ChatPage = () => {
           boxSizing: 'border-box'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+            {isMobile && (
+              <button 
+                onClick={toggleSidebar}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  color: 'white',
+                  border: 'none',
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  fontSize: '18px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                ←
+              </button>
+            )}
             <div style={{
               background: 'white',
               color: '#dc2626',
@@ -219,7 +268,7 @@ const ChatPage = () => {
             </div>
             <div>
               <div style={{ 
-                fontSize: '18px', 
+                fontSize: isMobile ? '16px' : '18px', 
                 fontWeight: '700',
                 letterSpacing: '0.5px'
               }}>
@@ -272,7 +321,7 @@ const ChatPage = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            zIndex: '1000',
+            zIndex: '2000',
             padding: '20px'
           }}>
             <div style={{
@@ -280,7 +329,7 @@ const ChatPage = () => {
               padding: '28px',
               borderRadius: '16px',
               width: '100%',
-              maxWidth: '380px',
+              maxWidth: isMobile ? '90%' : '380px',
               color: '#1f2937',
               boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
             }}>
@@ -437,7 +486,7 @@ const ChatPage = () => {
                 key={contact.id}
                 onClick={() => handleContactSelect(contact)}
                 style={{
-                  padding: '16px 20px',
+                  padding: isMobile ? '20px 16px' : '16px 20px',
                   background: selectedContact?.id === contact.id ? '#b91c1c' : 'transparent',
                   borderBottom: '1px solid rgba(255,255,255,0.1)',
                   cursor: 'pointer',
@@ -459,8 +508,8 @@ const ChatPage = () => {
                 }}
               >
                 <div style={{
-                  width: '52px',
-                  height: '52px',
+                  width: isMobile ? '60px' : '52px',
+                  height: isMobile ? '60px' : '52px',
                   borderRadius: '50%',
                   background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
                   color: '#dc2626',
@@ -468,7 +517,7 @@ const ChatPage = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontWeight: 'bold',
-                  fontSize: '18px',
+                  fontSize: isMobile ? '20px' : '18px',
                   boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
                 }}>
                   {contact.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -476,7 +525,7 @@ const ChatPage = () => {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ 
                     fontWeight: '600',
-                    fontSize: '16px',
+                    fontSize: isMobile ? '18px' : '16px',
                     marginBottom: '4px',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
@@ -485,7 +534,7 @@ const ChatPage = () => {
                     {contact.name || 'Unknown User'}
                   </div>
                   <div style={{ 
-                    fontSize: '13px', 
+                    fontSize: isMobile ? '14px' : '13px', 
                     color: '#fecaca',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
@@ -516,7 +565,7 @@ const ChatPage = () => {
           justifyContent: 'space-between'
         }}>
           <div style={{ 
-            fontSize: '14px', 
+            fontSize: isMobile ? '16px' : '14px', 
             color: '#fecaca',
             fontWeight: '500'
           }}>
@@ -528,10 +577,10 @@ const ChatPage = () => {
               background: 'rgba(255,255,255,0.2)',
               color: 'white',
               border: 'none',
-              padding: '8px 16px',
+              padding: isMobile ? '12px 20px' : '8px 16px',
               borderRadius: '8px',
               cursor: 'pointer',
-              fontSize: '13px',
+              fontSize: isMobile ? '14px' : '13px',
               fontWeight: '500',
               transition: 'all 0.2s ease'
             }}
@@ -543,100 +592,166 @@ const ChatPage = () => {
         </div>
       </div>
 
-      {/* Chat Area - Perfect Alignment */}
+      {/* Chat Area - Responsive */}
       <div style={{ 
         flex: 1, 
         display: 'flex', 
         flexDirection: 'column', 
         background: '#f0f4f8',
-        minWidth: 0
+        minWidth: 0,
+        position: 'relative'
       }}>
-        {selectedContact ? (
-          <>
-            {/* Chat Header */}
-            <div style={{
-              background: 'white',
-              padding: '16px 24px',
-              borderBottom: '1px solid #e5e7eb',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-              height: '70px',
-              boxSizing: 'border-box'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        {/* Mobile Header */}
+        {isMobile && !showSidebar && (
+          <div style={{
+            background: '#dc2626',
+            padding: '16px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '16px',
+            color: 'white'
+          }}>
+            <button 
+              onClick={toggleSidebar}
+              style={{
+                background: 'rgba(255,255,255,0.2)',
+                color: 'white',
+                border: 'none',
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                fontSize: '18px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              ☰
+            </button>
+            {selectedContact && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
-                  width: '52px',
-                  height: '52px',
+                  width: '45px',
+                  height: '45px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-                  color: 'white',
+                  background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+                  color: '#dc2626',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontWeight: 'bold',
-                  fontSize: '20px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                  fontSize: '18px'
                 }}>
                   {selectedContact.name?.charAt(0)?.toUpperCase() || 'U'}
                 </div>
                 <div>
                   <div style={{ 
-                    fontWeight: '600', 
-                    color: '#1f2937',
-                    fontSize: '17px',
-                    marginBottom: '2px'
+                    fontWeight: '600',
+                    fontSize: '16px'
                   }}>
                     {selectedContact.name || 'Unknown User'}
                   </div>
                   <div style={{ 
-                    fontSize: '13px', 
-                    color: '#10b981',
-                    fontWeight: '500'
+                    fontSize: '12px', 
+                    color: '#fecaca'
                   }}>
                     ● Online
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <button style={{ 
-                  background: 'none', 
-                  border: 'none', 
-                  fontSize: '20px', 
-                  cursor: 'pointer',
-                  color: '#6b7280',
-                  padding: '8px',
-                  borderRadius: '50%',
-                  transition: 'all 0.2s ease'
-                }}
-                onMouseOver={(e) => (e.target as HTMLElement).style.background = '#f3f4f6'}
-                onMouseOut={(e) => (e.target as HTMLElement).style.background = 'transparent'}
-                >
-                  📞
-                </button>
-                <button style={{ 
-                  background: 'none', 
-                  border: 'none', 
-                  fontSize: '20px', 
-                  cursor: 'pointer',
-                  color: '#6b7280',
-                  padding: '8px',
-                  borderRadius: '50%',
-                  transition: 'all 0.2s ease'
-                }}
-                onMouseOver={(e) => (e.target as HTMLElement).style.background = '#f3f4f6'}
-                onMouseOut={(e) => (e.target as HTMLElement).style.background = 'transparent'}
-                >
-                  📹
-                </button>
+            )}
+          </div>
+        )}
+
+        {selectedContact ? (
+          <>
+            {/* Chat Header */}
+            {!isMobile && (
+              <div style={{
+                background: 'white',
+                padding: '16px 24px',
+                borderBottom: '1px solid #e5e7eb',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                height: '70px',
+                boxSizing: 'border-box'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{
+                    width: '52px',
+                    height: '52px',
+                    borderRadius: '50%',
+                    background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
+                    color: 'white',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 'bold',
+                    fontSize: '20px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                  }}>
+                    {selectedContact.name?.charAt(0)?.toUpperCase() || 'U'}
+                  </div>
+                  <div>
+                    <div style={{ 
+                      fontWeight: '600', 
+                      color: '#1f2937',
+                      fontSize: '17px',
+                      marginBottom: '2px'
+                    }}>
+                      {selectedContact.name || 'Unknown User'}
+                    </div>
+                    <div style={{ 
+                      fontSize: '13px', 
+                      color: '#10b981',
+                      fontWeight: '500'
+                    }}>
+                      ● Online
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <button style={{ 
+                    background: 'none', 
+                    border: 'none', 
+                    fontSize: '20px', 
+                    cursor: 'pointer',
+                    color: '#6b7280',
+                    padding: '8px',
+                    borderRadius: '50%',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.background = '#f3f4f6'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.background = 'transparent'}
+                  >
+                    📞
+                  </button>
+                  <button style={{ 
+                    background: 'none', 
+                    border: 'none', 
+                    fontSize: '20px', 
+                    cursor: 'pointer',
+                    color: '#6b7280',
+                    padding: '8px',
+                    borderRadius: '50%',
+                    transition: 'all 0.2s ease'
+                  }}
+                  onMouseOver={(e) => (e.target as HTMLElement).style.background = '#f3f4f6'}
+                  onMouseOut={(e) => (e.target as HTMLElement).style.background = 'transparent'}
+                  >
+                    📹
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Messages Area */}
             <div style={{ 
               flex: 1, 
-              padding: '20px',
+              padding: isMobile ? '16px 12px' : '20px',
               overflowY: 'auto',
               background: 'linear-gradient(180deg, #f8fafc 0%, #f0f4f8 100%)',
               display: 'flex',
@@ -650,10 +765,11 @@ const ChatPage = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: '#6b7280',
-                  textAlign: 'center'
+                  textAlign: 'center',
+                  padding: isMobile ? '20px' : '40px'
                 }}>
                   <div style={{ 
-                    fontSize: '80px', 
+                    fontSize: isMobile ? '60px' : '80px', 
                     marginBottom: '20px',
                     opacity: '0.6'
                   }}>
@@ -661,7 +777,7 @@ const ChatPage = () => {
                   </div>
                   <p style={{ 
                     margin: '0 0 8px 0',
-                    fontSize: '18px',
+                    fontSize: isMobile ? '16px' : '18px',
                     fontWeight: '500',
                     color: '#374151'
                   }}>
@@ -669,7 +785,7 @@ const ChatPage = () => {
                   </p>
                   <p style={{ 
                     margin: '0',
-                    fontSize: '14px',
+                    fontSize: isMobile ? '13px' : '14px',
                     opacity: '0.8'
                   }}>
                     Send a message to start the conversation
@@ -692,23 +808,23 @@ const ChatPage = () => {
                           ? 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)' 
                           : 'white',
                         color: message.sender?.id === user.id ? 'white' : '#1f2937',
-                        padding: '12px 16px',
+                        padding: isMobile ? '10px 14px' : '12px 16px',
                         borderRadius: '18px',
-                        maxWidth: '70%',
+                        maxWidth: isMobile ? '85%' : '70%',
                         borderBottomRightRadius: message.sender?.id === user.id ? '4px' : '18px',
                         borderBottomLeftRadius: message.sender?.id === user.id ? '18px' : '4px',
                         boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
                         position: 'relative'
                       }}>
                         <div style={{ 
-                          fontSize: '15px',
+                          fontSize: isMobile ? '14px' : '15px',
                           lineHeight: '1.4',
                           marginBottom: '4px'
                         }}>
                           {message.text}
                         </div>
                         <div style={{
-                          fontSize: '11px',
+                          fontSize: isMobile ? '10px' : '11px',
                           opacity: '0.8',
                           textAlign: message.sender?.id === user.id ? 'right' : 'left',
                           fontWeight: '500'
@@ -728,24 +844,24 @@ const ChatPage = () => {
             {/* Message Input */}
             <div style={{
               background: 'white',
-              padding: '16px 24px',
+              padding: isMobile ? '12px 16px' : '16px 24px',
               borderTop: '1px solid #e5e7eb',
               boxShadow: '0 -1px 3px rgba(0,0,0,0.1)'
             }}>
               <form onSubmit={handleSendMessage} style={{ 
                 display: 'flex', 
-                gap: '12px',
+                gap: isMobile ? '8px' : '12px',
                 alignItems: 'center'
               }}>
                 <div style={{ 
                   display: 'flex', 
-                  gap: '8px',
+                  gap: isMobile ? '6px' : '8px',
                   alignItems: 'center'
                 }}>
                   <button type="button" style={{
                     background: 'none',
                     border: 'none',
-                    fontSize: '20px',
+                    fontSize: isMobile ? '18px' : '20px',
                     cursor: 'pointer',
                     color: '#6b7280',
                     padding: '8px',
@@ -760,7 +876,7 @@ const ChatPage = () => {
                   <button type="button" style={{
                     background: 'none',
                     border: 'none',
-                    fontSize: '20px',
+                    fontSize: isMobile ? '18px' : '20px',
                     cursor: 'pointer',
                     color: '#6b7280',
                     padding: '8px',
@@ -781,11 +897,11 @@ const ChatPage = () => {
                   placeholder="Type a message..."
                   style={{
                     flex: 1,
-                    padding: '14px 20px',
+                    padding: isMobile ? '12px 16px' : '14px 20px',
                     border: '1px solid #e5e7eb',
                     borderRadius: '24px',
                     outline: 'none',
-                    fontSize: '15px',
+                    fontSize: isMobile ? '14px' : '15px',
                     background: '#f8fafc',
                     transition: 'all 0.2s ease'
                   }}
@@ -808,11 +924,11 @@ const ChatPage = () => {
                       : '#d1d5db',
                     color: 'white',
                     border: 'none',
-                    width: '48px',
-                    height: '48px',
+                    width: isMobile ? '44px' : '48px',
+                    height: isMobile ? '44px' : '48px',
                     borderRadius: '50%',
                     cursor: newMessage.trim() ? 'pointer' : 'not-allowed',
-                    fontSize: '18px',
+                    fontSize: isMobile ? '16px' : '18px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -842,39 +958,40 @@ const ChatPage = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'linear-gradient(135deg, #f8fafc 0%, #f0f4f8 100%)'
+            background: 'linear-gradient(135deg, #f8fafc 0%, #f0f4f8 100%)',
+            padding: isMobile ? '20px' : '40px'
           }}>
             <div style={{ 
               textAlign: 'center', 
               color: '#6b7280',
               maxWidth: '400px',
-              padding: '40px'
+              width: '100%'
             }}>
               <div style={{ 
-                fontSize: '80px', 
-                marginBottom: '24px',
+                fontSize: isMobile ? '60px' : '80px', 
+                marginBottom: isMobile ? '16px' : '24px',
                 opacity: '0.8'
               }}>
                 💬
               </div>
               <h2 style={{ 
                 color: '#1f2937', 
-                marginBottom: '12px',
-                fontSize: '24px',
+                marginBottom: isMobile ? '8px' : '12px',
+                fontSize: isMobile ? '20px' : '24px',
                 fontWeight: '600'
               }}>
                 Welcome to ChatBoard
               </h2>
               <p style={{ 
-                marginBottom: '8px',
-                fontSize: '16px',
+                marginBottom: isMobile ? '6px' : '8px',
+                fontSize: isMobile ? '14px' : '16px',
                 lineHeight: '1.5'
               }}>
                 Select a contact from the sidebar to start messaging
               </p>
               <p style={{ 
-                marginBottom: '32px',
-                fontSize: '14px',
+                marginBottom: isMobile ? '20px' : '32px',
+                fontSize: isMobile ? '12px' : '14px',
                 opacity: '0.8'
               }}>
                 Secure • Fast • Reliable
@@ -886,10 +1003,10 @@ const ChatPage = () => {
                     background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
                     color: 'white',
                     border: 'none',
-                    padding: '16px 32px',
+                    padding: isMobile ? '14px 28px' : '16px 32px',
                     borderRadius: '24px',
                     cursor: 'pointer',
-                    fontSize: '15px',
+                    fontSize: isMobile ? '14px' : '15px',
                     fontWeight: '600',
                     transition: 'all 0.2s ease',
                     boxShadow: '0 4px 12px rgba(220, 38, 38, 0.3)'
